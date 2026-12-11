@@ -96,17 +96,18 @@ defmodule Site.Diagram do
     if rounded == trunc(rounded), do: Integer.to_string(trunc(rounded)), else: "#{rounded}"
   end
 
-  defp text(lines, x, y, class) do
+  defp text(lines, x, y, class, rest_class \\ nil, anchor \\ "middle") do
     top = y - (length(lines) - 1) * @line / 2
 
     spans =
       lines
       |> Enum.with_index()
       |> Enum.map_join(fn {line, i} ->
-        ~s(<tspan x="#{n(x)}" y="#{n(top + i * @line)}">#{escape(line)}</tspan>)
+        attr = if i > 0 and rest_class, do: ~s( class="#{rest_class}"), else: ""
+        ~s(<tspan#{attr} x="#{n(x)}" y="#{n(top + i * @line)}">#{escape(line)}</tspan>)
       end)
 
-    ~s(<text class="#{class}" text-anchor="middle" dominant-baseline="central">#{spans}</text>)
+    ~s(<text class="#{class}" text-anchor="#{anchor}" dominant-baseline="central">#{spans}</text>)
   end
 
   defp rect(x, y, w, h, class, radius \\ 0) do
@@ -118,9 +119,9 @@ defmodule Site.Diagram do
     {dx, dy} = {tx - fx, ty - fy}
     len = max(:math.sqrt(dx * dx + dy * dy), 0.001)
     {ux, uy} = {dx / len, dy / len}
-    {bx, by} = {tx - ux * 9, ty - uy * 9}
-    a = "#{n(bx - uy * 4)} #{n(by + ux * 4)}"
-    b = "#{n(bx + uy * 4)} #{n(by - ux * 4)}"
+    {bx, by} = {tx - ux * 7, ty - uy * 7}
+    a = "#{n(bx - uy * 3.5)} #{n(by + ux * 3.5)}"
+    b = "#{n(bx + uy * 3.5)} #{n(by - ux * 3.5)}"
 
     if open?,
       do: ~s(<path class="d-edge" d="M#{a} L#{n(tx)} #{n(ty)} L#{b}"/>),
@@ -316,7 +317,13 @@ defmodule Site.Diagram do
     left = all |> Enum.map(& &1.x) |> Enum.min()
     top = all |> Enum.map(& &1.y) |> Enum.min()
     extra = if labelled?, do: 24, else: 0
-    shift = fn box -> %{box | x: box.x - left + @pad + extra, y: box.y - top + @pad} end
+    # whole pixels plus a half, so 1px outlines and lines land on the pixel grid
+    snap = fn v -> Float.round(v * 1.0) + 0.5 end
+
+    shift = fn box ->
+      %{box | x: snap.(box.x - left + @pad + extra), y: snap.(box.y - top + @pad)}
+    end
+
     boxes = Map.new(boxes, fn {id, box} -> {id, shift.(box)} end)
     groups = Enum.map(groups, shift)
 
@@ -347,7 +354,8 @@ defmodule Site.Diagram do
   end
 
   defp node_size(%{label: lines, shape: shape}) do
-    w = max(72, widest(lines) + 36)
+    # even widths, so a node's centre lands on a half pixel like its outline
+    w = 2 * Float.ceil(max(72, widest(lines) + 36) / 2)
     h = 40 + (length(lines) - 1) * @line
 
     case shape do
@@ -523,7 +531,7 @@ defmodule Site.Diagram do
     shape =
       case node.shape do
         :rect ->
-          rect(x, y, w, h, "d-node", 6)
+          rect(x, y, w, h, "d-node", 8)
 
         :round ->
           rect(x, y, w, h, "d-node", 14)
@@ -541,7 +549,8 @@ defmodule Site.Diagram do
             ~s(<path class="d-edge" d="M#{n(x)} #{n(y + 6)} A#{r} 0 0 0 #{n(x + w)} #{n(y + 6)}"/>)
       end
 
-    shape <> text(node.label, cx, if(node.shape == :cylinder, do: cy + 4, else: cy), "d-label")
+    shape <>
+      text(node.label, cx, if(node.shape == :cylinder, do: cy + 4, else: cy), "d-label", "d-sub")
   end
 
   defp draw_edge(edge, boxes, ranks, dir) do
@@ -554,12 +563,10 @@ defmodule Site.Diagram do
     {d, from, tip, at} =
       case {dir, step} do
         {:td, step} when step > 0 ->
-          {sy, ey} = {a.y + a.h, b.y}
-          curve({ax, sy}, {ax, (sy + ey) / 2}, {bx, (sy + ey) / 2}, {bx, ey})
+          elbow(:td, {ax, a.y + a.h}, {bx, b.y})
 
         {:lr, step} when step > 0 ->
-          {sx, ex} = {a.x + a.w, b.x}
-          curve({sx, ay}, {(sx + ex) / 2, ay}, {(sx + ex) / 2, by}, {ex, by})
+          elbow(:lr, {a.x + a.w, ay}, {b.x, by})
 
         {:td, 0} ->
           {sx, ex} = if bx > ax, do: {a.x + a.w, b.x}, else: {a.x, b.x + b.w}
@@ -611,12 +618,21 @@ defmodule Site.Diagram do
       end
 
     path = ~s(<path class="#{class}" d="#{d}"/>)
+
     arrow = if edge.kind in [:line, :dotted_line], do: "", else: head(tip, from)
 
     words =
       case edge.label do
         nil ->
           ""
+
+        lines when is_tuple(at) and elem(at, 0) == :beside ->
+          # next to the last leg, so it never covers the line or its arrowhead
+          {:beside, dir, {mx, my}} = at
+
+          if dir == :td,
+            do: text(lines, mx + 6, my, "d-edge-label", nil, "start"),
+            else: text(lines, mx, my - 12 - (length(lines) - 1) * @line / 2, "d-edge-label")
 
         lines ->
           {mx, my} = at
@@ -627,6 +643,39 @@ defmodule Site.Diagram do
 
     path <> arrow <> words
   end
+
+  # A forward edge: straight down (or across) to halfway, a rounded turn, along
+  # to the target's line, another turn, and straight in. Edges that leave one
+  # node share their first leg, so a fan-out reads as a tree. Its label sits on
+  # the last leg, next to the node it names.
+  defp elbow(dir, {sx, sy}, {ex, ey}) do
+    # work as if the edge went down the page; `pt` turns a point back for :lr
+    pt = fn {u, v} -> if dir == :td, do: {u, v}, else: {v, u} end
+    {{s1, s2}, {e1, e2}} = {pt.({sx, sy}), pt.({ex, ey})}
+    # a fixed distance below the source, so every edge out of one node turns on
+    # the same line, whatever the height of the node it goes to
+    mid = Float.floor(min(s2 + 24, (s2 + e2) / 2)) + 0.5
+    across = e1 - s1
+    # the tip touches the target's outline; the line stops inside the arrowhead
+    {tip, stop} = {e2 - 0.5, e2 - 5.5}
+
+    points =
+      if abs(across) < 0.5 do
+        "L#{xy(pt.({e1, stop}))}"
+      else
+        sg = if across > 0, do: 1, else: -1
+        r = Enum.min([8, abs(across) / 2, (e2 - s2) / 4])
+
+        "L#{xy(pt.({s1, mid - r}))} Q#{xy(pt.({s1, mid}))} #{xy(pt.({s1 + sg * r, mid}))} " <>
+          "L#{xy(pt.({e1 - sg * r, mid}))} Q#{xy(pt.({e1, mid}))} #{xy(pt.({e1, mid + r}))} " <>
+          "L#{xy(pt.({e1, stop}))}"
+      end
+
+    {"M#{xy({sx, sy})} " <> points, pt.({e1, mid}), pt.({e1, tip}),
+     {:beside, dir, pt.({e1, (mid + e2) / 2})}}
+  end
+
+  defp xy({x, y}), do: "#{n(x)} #{n(y)}"
 
   # A cubic curve: its path, where its arrowhead comes from, its tip and its middle.
   defp curve({sx, sy} = s, {c1x, c1y}, {c2x, c2y} = c2, {ex, ey} = e) do

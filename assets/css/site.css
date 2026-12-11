@@ -1067,9 +1067,19 @@ body:not([data-page="home"])::before {
   margin-inline: auto;
 }
 
+.diagram {
+  --d-ink: light-dark(#53565e, #9a9da5);
+  --d-outline: light-dark(rgb(20 22 28 / 0.34), rgb(255 255 255 / 0.26));
+}
+
+/* strokes stay 1px when a wide diagram is scaled down to the column */
+.diagram :is(.d-node, .d-edge, .d-life, .d-group, .d-frame, .d-note) {
+  vector-effect: non-scaling-stroke;
+}
+
 .d-node {
-  fill: var(--card);
-  stroke: var(--text-3);
+  fill: light-dark(#ffffff, #18191e);
+  stroke: var(--d-outline);
   stroke-width: 1;
 }
 
@@ -1079,12 +1089,19 @@ body:not([data-page="home"])::before {
   font-weight: 500;
 }
 
+/* lines after the first in a node: details under its name */
+.d-sub {
+  fill: var(--text-2);
+  font-size: 13px;
+  font-weight: 400;
+}
+
 .d-edge,
 .d-life {
   fill: none;
-  stroke: var(--text-3);
-  stroke-width: 1.25;
-  stroke-linecap: round;
+  stroke: var(--d-ink);
+  stroke-width: 1;
+  stroke-linecap: butt;
 }
 
 .d-dashed {
@@ -1092,11 +1109,11 @@ body:not([data-page="home"])::before {
 }
 
 .d-thick {
-  stroke-width: 2.25;
+  stroke-width: 2;
 }
 
 .d-head {
-  fill: var(--text-3);
+  fill: var(--d-ink);
 }
 
 .d-mask {

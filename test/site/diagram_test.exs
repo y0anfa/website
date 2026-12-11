@@ -119,7 +119,25 @@ defmodule Site.DiagramTest do
       assert count(html, ~r/class="d-head"/) == 5
       assert html =~ ">piped</tspan>"
       assert html =~ ">worded</tspan>"
-      assert count(html, ~r/class="d-mask"/) == 2
+      # a forward edge's label sits beside its last leg, with nothing behind it
+      assert count(html, ~r/class="d-mask"/) == 0
+      assert count(html, ~r/class="d-edge-label" text-anchor="start"/) == 2
+    end
+
+    test "a forward edge turns square, on the pixel grid, and stops inside its head" do
+      html = svg("graph TD\n  A --> B\n  A --> C")
+
+      # no curves: straight legs and rounded turns
+      refute html =~ ~r/class="d-edge" d="[^"]* C/
+      # edges out of one node turn on the same line
+      [first, second] =
+        Regex.scan(~r/class="d-edge" d="M[\d.]+ [\d.]+ L[\d.]+ ([\d.]+)/, html,
+          capture: :all_but_first
+        )
+
+      assert first == second
+      # nodes sit on half pixels, so 1px outlines are crisp
+      assert html =~ ~r/<rect class="d-node" x="\d+\.5" y="\d+\.5"/
     end
 
     test "a subgraph is a dashed box round its nodes, with its title" do

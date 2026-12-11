@@ -21,7 +21,7 @@ The review runs in GitHub Actions and calls the models on AWS. It has three step
 
 ```mermaid
 flowchart TD
-  P[New push on a pull request] --> Q{Identical to an<br>earlier push?}
+  P[New push on a pull request] --> Q{Same as an earlier push?}
   Q -->|yes| R[Reuse the earlier review]
   Q -->|no| S[Scanners<br>Semgrep, betterleaks, osv-scanner, zizmor]
   S --> F[Finder: Haiku<br>lists every candidate]
