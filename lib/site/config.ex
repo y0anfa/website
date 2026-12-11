@@ -29,7 +29,7 @@ defmodule Site.Config do
   def repo_url, do: "https://github.com/y0anfa/website"
 
   @doc "The position under the name on the home: `Security engineer at Riot`, Riot linked."
-  def role, do: %{title: "Security engineer", company: "Riot", url: "https://tryriot.com"}
+  def role, do: %{title: "Security engineer", company: "Riot", url: "https://riot.ai"}
 
   @doc "The one contact on the site: a quiet LinkedIn icon in the home's top corner."
   def linkedin, do: "https://www.linkedin.com/in/yoan-faure"

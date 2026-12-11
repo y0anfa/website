@@ -152,7 +152,7 @@ description: string  # meta description and the llms.txt summary
 tagline: string      # optional; no longer shown on a page
 ```
 
-The body of `home.md` is the intro paragraph of `llms.txt`; the home page itself does not show it. The position under the name (`Security engineer at Riot`, Riot linked to `https://tryriot.com`) is `Site.Config.role/0`.
+The body of `home.md` is the intro paragraph of `llms.txt`; the home page itself does not show it. The position under the name (`Security engineer at Riot`, Riot linked to `https://riot.ai`) is `Site.Config.role/0`.
 
 Raw HTML in Markdown is **not** rendered: MDEx runs with `unsafe: false`. Use GFM extensions: tables, strikethrough, autolink, footnotes, alerts and heading ids.
 
@@ -233,7 +233,7 @@ Entries are essays, notes, and projects, and the timeline on the home is the onl
 <main id="main" class="stage">
   <section class="identity" aria-labelledby="name">
     <h1 class="name" id="name">Yoan Faure</h1>
-    <p class="role">Security engineer at <a class="text-link" href="https://tryriot.com" rel="noopener">Riot</a></p>
+    <p class="role">Security engineer at <a class="text-link" href="https://riot.ai" rel="noopener">Riot</a></p>
   </section>
   <section class="timeline" id="feed"> … (§6) </section>
 </main>

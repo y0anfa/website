@@ -366,7 +366,7 @@ defmodule Site.BuildTest do
 
     test "the position links the company", %{tree: tree} do
       assert main(page(tree, "index.html")) =~
-               ~s(<p class="role">Security engineer at <a class="text-link" href="https://tryriot.com" rel="noopener">Riot</a></p>)
+               ~s(<p class="role">Security engineer at <a class="text-link" href="https://riot.ai" rel="noopener">Riot</a></p>)
     end
 
     test "the timeline is a hidden heading, a year label and one ordered list", %{tree: tree} do
