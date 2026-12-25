@@ -1,0 +1,8 @@
+<aside class="read-on" aria-label="Author and next entry">
+  <p class="author">Written by <%= escape(@author.name) %>, <%= escape(@author.job) %> at <a class="text-link" href="<%= escape(@author.company_url) %>" rel="noopener"><%= escape(@author.company) %></a>. Find me on <a class="text-link" href="<%= escape(@author.linkedin) %>" rel="me noopener">LinkedIn</a>.</p>
+<%= if @next do %>  <a class="next" href="<%= escape(@next.href) %>">
+    <span class="next-label">Read next</span>
+    <span class="next-title"><%= escape(@next.title) %></span>
+<%= if @next.summary != "" do %>    <span class="next-summary"><%= escape(@next.summary) %></span>
+<% end %>  </a>
+<% end %></aside>

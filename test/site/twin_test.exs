@@ -161,14 +161,14 @@ defmodule Site.TwinTest do
         html = Map.fetch!(tree, "#{slug}/index.html")
         link = ~s(<link rel="alternate" type="text/markdown" href="/#{slug}.md">)
 
-        assert length(Regex.scan(~r/rel="alternate"/, html)) == 1, slug
+        assert length(Regex.scan(~r{type="text/markdown"}, html)) == 1, slug
         [head, _body] = String.split(html, "</head>")
         assert head =~ link, slug
         assert Map.has_key?(tree, "#{slug}.md")
       end
 
       for page <- ["index.html", "404.html"] do
-        refute Map.fetch!(tree, page) =~ "rel=\"alternate\"", page
+        refute Map.fetch!(tree, page) =~ "text/markdown", page
       end
     end
   end

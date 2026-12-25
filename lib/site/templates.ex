@@ -23,6 +23,7 @@ defmodule Site.Templates do
     feed: "_feed.html.eex",
     bar: "_bar.html.eex",
     meta: "_meta.html.eex",
+    read_on: "_read_on.html.eex",
     article_end: "_article_end.html.eex"
   ]
 
