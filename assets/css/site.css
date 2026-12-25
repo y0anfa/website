@@ -200,7 +200,7 @@ pre {
 
 /* ---------- theme toggle ---------- */
 
-/* The toggle and, on the home, the LinkedIn link beside it: the same quiet square. */
+/* The toggle and, on the home, the GitHub and LinkedIn links beside it: the same quiet square. */
 .theme-toggle,
 .corner-link {
   display: grid;
@@ -372,6 +372,16 @@ pre {
   width: fit-content;
   max-width: 100%;
   font-weight: 500;
+  text-wrap: balance;
+}
+
+/* what the entry is about, in one line, in the ink of the position */
+.entry-summary {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1.55;
   text-wrap: balance;
 }
 

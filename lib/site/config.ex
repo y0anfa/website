@@ -31,7 +31,10 @@ defmodule Site.Config do
   @doc "The position under the name on the home: `Security engineer at Riot`, Riot linked."
   def role, do: %{title: "Security engineer", company: "Riot", url: "https://riot.ai"}
 
-  @doc "The one contact on the site: a quiet LinkedIn icon in the home's top corner."
+  @doc "The code: a quiet GitHub icon in the home's top corner."
+  def github, do: "https://github.com/y0anfa"
+
+  @doc "The one contact on the site: a quiet LinkedIn icon beside it."
   def linkedin, do: "https://www.linkedin.com/in/yoan-faure"
 
   @doc """

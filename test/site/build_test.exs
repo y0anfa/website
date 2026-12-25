@@ -244,14 +244,14 @@ defmodule Site.BuildTest do
       end
     end
 
-    test "the home has the LinkedIn link and the theme toggle in a corner, and no bar", %{
+    test "the home has the two links and the theme toggle in a corner, and no bar", %{
       tree: tree
     } do
       html = page(tree, "index.html")
       [corner] = Regex.run(~r{<div class="corner">.*?</div>}s, html)
 
       assert corner =~
-               ~r{^<div class="corner">\n<a class="corner-link" [^>]*>.*?</a>\n<button class="theme-toggle" type="button"}s
+               ~r|^<div class="corner">\n(<a class="corner-link" [^>]*>.*?</a>\n){2}<button class="theme-toggle" type="button"|s
 
       refute html =~ ~s(class="bar")
       assert length(Regex.scan(~r/class="theme-toggle"/, html)) == 1
@@ -364,6 +364,16 @@ defmodule Site.BuildTest do
       assert length(Regex.scan(~r/linkedin\.com/, html)) == 1
     end
 
+    test "the code is a GitHub icon before it, named the same way", %{tree: tree} do
+      html = page(tree, "index.html")
+
+      assert html =~
+               ~s(<a class="corner-link" href="https://github.com/y0anfa" rel="me noopener" aria-label="GitHub">)
+
+      names = Regex.scan(~r/class="corner-link"[^>]*aria-label="(\w+)"/, html)
+      assert Enum.map(names, &List.last/1) == ["GitHub", "LinkedIn"]
+    end
+
     test "the position links the company", %{tree: tree} do
       assert main(page(tree, "index.html")) =~
                ~s(<p class="role">Security engineer at <a class="text-link" href="https://riot.ai" rel="noopener">Riot</a></p>)
@@ -405,24 +415,23 @@ defmodule Site.BuildTest do
              ]
     end
 
-    test "an entry is its title in the link, and its date beside it", %{tree: tree} do
+    test "an entry is its title and summary in the link, and its date beside it", %{tree: tree} do
       main = main(page(tree, "index.html"))
 
       assert main =~
-               ~r{<a class="entry" href="/small-note/">\s*<span class="entry-title">Small note</span>\s*</a>\s*<time class="entry-date" datetime="2026-10-28">28 Oct<span class="visually-hidden"> 2026</span></time>\s*</li>}
+               ~r{<a class="entry" href="/small-note/">\s*<span class="entry-title">Small note</span>\s*<span class="entry-summary">One idea, briefly\.</span>\s*</a>\s*<time class="entry-date" datetime="2026-10-28">28 Oct<span class="visually-hidden"> 2026</span></time>\s*</li>}
 
       # the date is day and month; the year is there for a screen reader only
       assert main =~
                ~s(<time class="entry-date" datetime="2026-03-28">28 Mar<span class="visually-hidden"> 2026</span></time>)
     end
 
-    test "no summary or description is shown on the home", %{tree: tree} do
+    test "the summary is shown in place of the description, one per entry", %{tree: tree} do
       main = main(page(tree, "index.html"))
 
-      refute main =~ "entry-desc"
-      refute main =~ "The short line on the timeline."
+      assert main =~ ~s(<span class="entry-summary">The short line on the timeline.</span>)
       refute main =~ "A second essay, with its own description."
-      refute main =~ "One idea, briefly."
+      assert length(Regex.scan(~r/class="entry-summary"/, main)) == 5
     end
 
     test "a project with a link goes straight to it, and says so", %{tree: tree} do

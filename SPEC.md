@@ -9,7 +9,7 @@ It shows who he is, what he thinks, and what he makes.
 
 - **Audience:** security peers and curious strangers. Not recruiters.
 - **Voice:** plain and precise. Short sentences, first person, no buzzwords, no exclamation marks, no emoji.
-- **Style:** quiet and plain. Ink on one page, set in Inter, with no accent colour: ink, one grey for everything secondary, and a hairline. Little content: the home is the name, the position and the entries on one faint timeline, and nothing else.
+- **Style:** quiet and plain. Ink on one page, set in Inter, with no accent colour: ink, one grey for everything secondary, and a hairline. Little content: the home is the name, the position and the entries, each with one line on what it is about, on one faint timeline, and nothing else.
 - **Language:** English.
 
 ## 2. Decisions
@@ -18,7 +18,7 @@ It shows who he is, what he thinks, and what he makes.
 |---|---|
 | Pages | The home (name, position, timeline), one page per entry (essay, note or project), and the 404. There are no list pages (`/essays/`, `/notes/`, `/projects/`), no uses page, no cv page, no about page, no now page, no RSS, no colophon. |
 | Home | One narrow column in the middle of the page, on one line the height of the window. The name is its first mark, the position under it, then the entries. No intro text, no contact line, no footer. |
-| Timeline | The only list on the site. Essays, notes and projects share it, newest first, under the year. Each entry is a date and a title, at the size of the name. No summary or description is shown. A project with a `link` goes straight to it. The type is not shown anywhere. |
+| Timeline | The only list on the site. Essays, notes and projects share it, newest first, under the year. Each entry is a date, a title at the size of the name, and under it one short line in grey, its summary: titles like *rhino* do not explain themselves. A project with a `link` goes straight to it. The type is not shown anywhere. |
 | URLs | Flat: every entry lives at `/<slug>/`, whatever its type. The content folder sets the type (which only orders the timeline and picks the project template), not the URL. Slugs are unique across all types. The old Hugo URLs are redirected (§4). |
 | Signature | The line: one hairline that runs every page, the home's timeline and the margin of an entry. On the home it is still unless a mouse comes close: then it leans a few pixels toward it and eases back. Nothing else moves. |
 | Type | Inter (variable, self-hosted, with its optical-size axis) for all text and UI. JetBrains Mono 400, self-hosted, only for code. |
@@ -129,7 +129,7 @@ Markdown files with YAML frontmatter between `---` lines.
 ```yaml
 title: string        # required
 date: 2026-10-28     # required, ISO date
-summary: string      # optional; kept in the timeline row, shown nowhere (fallback: description)
+summary: string      # optional; the short line under the title on the home (fallback: description, so write one: it should fit on one line)
 description: string  # optional; meta description (fallback: first paragraph, plain text, ≤160 chars)
 draft: false         # optional; drafts are skipped unless `mix site.build --drafts`
 ```
@@ -193,7 +193,7 @@ The build fails loudly on a missing required field, a bad date, a field of the w
 
 Entries are essays, notes, and projects, and the timeline on the home is the only list. Sort by date desc, then type (essay, project, note), then title asc (`Site.Log`). Drafts never appear unless the build asks for them.
 
-- **Row** (`Site.Log.row/1`): the title; the summary (`summary`, else `description`; the home does not show it); the date as `datetime` (`2026-10-29`), as shown (`29 Oct`), its month (`2026-10`) and its year; and where it goes: `/<slug>/`, or for a project with a `link`, that link and what a screen reader hears after the title (` (on GitHub)` when the host is `github.com`, else ` (external)`). Rows are numbered from 1 (`data-row`).
+- **Row** (`Site.Log.row/1`): the title; the summary (`summary`, else `description`; shown under the title, and left out when there is neither); the date as `datetime` (`2026-10-29`), as shown (`29 Oct`), its month (`2026-10`) and its year; and where it goes: `/<slug>/`, or for a project with a `link`, that link and what a screen reader hears after the title (` (on GitHub)` when the host is `github.com`, else ` (external)`). Rows are numbered from 1 (`data-row`).
 - **Years:** `Site.Log.years/1` groups the rows where the year changes. Each year is a `p.year` label (aria-hidden) and its own `ol.feed`; every date also carries its year for a screen reader.
 - **Markup:**
 
@@ -206,12 +206,14 @@ Entries are essays, notes, and projects, and the timeline on the home is the onl
       <li class="entry-row" data-row="1" data-month="2026-10">
         <a class="entry" href="/build-the-small-tool/">
           <span class="entry-title">Build the small tool</span>
+          <span class="entry-summary">A Slack agent in three days, not a vendor.</span>
         </a>
         <time class="entry-date" datetime="2026-10-29">29 Oct<span class="visually-hidden"> 2026</span></time>
       </li>
       <li class="entry-row" data-row="2" data-month="2026-09">
         <a class="entry" href="https://github.com/y0anfa/rhino" rel="noopener">
           <span class="entry-title">rhino<span class="entry-out" aria-hidden="true">↗</span><span class="visually-hidden"> (on GitHub)</span></span>
+          <span class="entry-summary">Workflows as code. A mini Airflow in Go.</span>
           …
 ```
 
@@ -230,7 +232,7 @@ Entries are essays, notes, and projects, and the timeline on the home is the onl
 **Home** (`home.html.eex`)
 
 ```html
-<div class="corner"> a.corner-link LinkedIn · the theme toggle </div>
+<div class="corner"> a.corner-link GitHub · a.corner-link LinkedIn · the theme toggle </div>
 <main id="main" class="stage">
   <section class="identity" aria-labelledby="name">
     <h1 class="name" id="name">Yoan Faure</h1>
@@ -242,7 +244,7 @@ Entries are essays, notes, and projects, and the timeline on the home is the onl
 ```
 
 - **Layout.** `.stage` is one column, 540px plus gutters, centred, as tall as the viewport, its content centred. `--axis` (96px) is where the line runs in it: dates to its left (right-aligned, 13px, tabular, `--text-2`), words to its right, 26px from it. Under 640px `--axis` is `-26px`: the line takes the left margin (30px from the edge), the year and the dates stand over the titles, and the content starts from the top.
-- **Rows.** The name (`.identity`) and every entry (`.entry-row`) are rows of the same shape. The name and the titles are one size: 20px, line-height 28px, -0.017em; the name is 600, a title 500. The position is 15px in `--text-2`, 3px under the name. The name's row has 72px under it, an entry 40px. An entry is a link of at least 44px. A project that leaves the site carries a small `↗` (aria-hidden) that leans toward where it goes on hover and focus, and a visually hidden ` (on GitHub)`.
+- **Rows.** The name (`.identity`) and every entry (`.entry-row`) are rows of the same shape. The name and the titles are one size: 20px, line-height 28px, -0.017em; the name is 600, a title 500. The position is 15px in `--text-2`, 3px under the name; a summary (`.entry-summary`) is the same, 2px under its title and inside its link, its lines balanced where it wraps. The name's row has 72px under it, an entry 40px. An entry is a link of at least 44px. A project that leaves the site carries a small `↗` (aria-hidden) that leans toward where it goes on hover and focus, and a visually hidden ` (on GitHub)`.
 - **Marks.** Each row's `::before` is its mark on the line: a 7px ring (`--bg` inside, a border of `--text-2` at 70%), with a 3px `--bg` halo that cuts the line around it. The name's mark is filled with `--text`; so is the mark of the entry under the pointer or the keyboard focus (`:has(.entry:focus-visible)`). Nothing else changes on hover.
 - **The line** (`site.js`, home only). The `svg.line` is fixed over the whole window, behind the content; its one path is drawn at the axis, on the pixel grid, in `--hair`. It is still. When a mouse comes within 64px of it, the points of the line within about 84px above and below lean toward the pointer, most (about 6px) at a third of that reach and not at all when the pointer is on the line, so crossing it is one smooth pass; they follow with a 130ms time constant and never overshoot. Each row gets `--lean`, the line's lean at its mark's height, and the mark is translated by it, so it stays on the line; the words never move. A finger does nothing to it. Everything is written through the CSSOM once a frame at most, and only while the line moves.
 - **Without script** the path has nothing to draw: `.stage::before`, a fixed 1px `--hair` rule at the same place, stands in for it (hidden under `.js`).
@@ -256,7 +258,7 @@ Entries are essays, notes, and projects, and the timeline on the home is the onl
   - *The end.* With no ring left the beam stops, the contacts show where they really were, a new best flickers, and after 1.7s the scope folds back into the mark and the page returns. Escape folds it at any time. Leaving the page removes it.
   - Never under reduced motion. Without script, or without a 2D canvas, nothing happens.
 - **The flicker.** The same glitch, smaller, when the pointer or the keyboard reaches an entry's link (`.entry:is(:hover, :focus-visible) .entry-title`, `@keyframes flicker`, 280ms, `step-end`): the title jumps at most 3px, shows as a band, throws a grey ghost, and is itself again. Once on arriving, never on leaving; only where there is a pointer to hover with, and never under reduced motion. During a navigation the animation is off, so the title that grows into the heading is captured whole.
-- **The LinkedIn link.** The site's one contact, on the home only: a 16px monochrome glyph in the same 36px square as the toggle, just before it, muted (`--text-2`) and brightened on hover. Named `LinkedIn` for screen readers (`aria-label`, the glyph aria-hidden), `rel="me noopener"`. It shows without script.
+- **The GitHub and LinkedIn links.** The code and the site's one contact, in that order, on the home only: each a 16px monochrome glyph in the same 36px square as the toggle, just before it (`Site.Config.github/0`, `linkedin/0`), muted (`--text-2`) and brightened on hover. Named `GitHub` and `LinkedIn` for screen readers (`aria-label`, the glyph aria-hidden), `rel="me noopener"`. They show without script.
 - **The theme toggle.** A 36px button with a sun and a moon (aria-hidden SVGs); the icon shows the theme a click switches to, and `site.js` labels it `Switch to light theme` or `Switch to dark theme`. Choosing what the system prefers forgets the choice (`localStorage.theme` removed), so the page follows the system again. The switch is one 280ms cross-fade (a view transition of type `theme`), at once under reduced motion or without view transitions. Without script the toggle is hidden.
 
 **Entries** (`article.html.eex`, `project.html.eex`)
@@ -330,12 +332,12 @@ Plus `--hover` and `--card`, both `light-dark()` pairs. `--focus` is the same pa
 ## 9. Accessibility and reduced motion
 
 - Every page has a skip link, one h1, and landmarks (`main`; on entries a `header` bar and the article's `footer`). The timeline is an ordered list under a visually hidden h2; years are aria-hidden and every date carries its year for a screen reader.
-- Keyboard: Tab reaches the LinkedIn link, the toggle, the company link and every entry; focus is always visible and fills an entry's mark exactly like hover. Escape goes back home from an entry.
-- Decorative things are aria-hidden: the line, the toggle's icons, the LinkedIn glyph, the arrows, the separators and the `Esc` hint.
+- Keyboard: Tab reaches the GitHub and LinkedIn links, the toggle, the company link and every entry; focus is always visible and fills an entry's mark exactly like hover. Escape goes back home from an entry.
+- Decorative things are aria-hidden: the line, the toggle's icons, the GitHub and LinkedIn glyphs, the arrows, the separators and the `Esc` hint.
 - **Reduced motion:** no lean (the line is drawn and stays still), no entrance (the name's mark replays nothing and opens no scope), no stutter on the 404's heading, no navigation transition, no theme cross-fade, the arrows do not lean, and every remaining animation and transition is cut to 0.01ms.
 - **Without script:** the name, the position, the timeline and every entry read and link as normal; a plain rule stands in for the line; the theme toggle (which needs script) is not shown.
 
-**Removed with the redesigns:** the ASCII topographic field (`field.js`, its canvas and CSS, and later its playground in `lab/`), the git-log list and its commit hashes, the beige palette, `theme.js` and `transitions.js` (both in `site.js` now), the site header and footer, the home intro text, the terminal 404; then the lamp (the glow at the top of the page, the pointer's light, the scan line and its bead, the lit copy of the name, the decrypt), the amber accent, the two-column poster and its large name, the date tints, and the summaries on the home.
+**Removed with the redesigns:** the ASCII topographic field (`field.js`, its canvas and CSS, and later its playground in `lab/`), the git-log list and its commit hashes, the beige palette, `theme.js` and `transitions.js` (both in `site.js` now), the site header and footer, the home intro text, the terminal 404; then the lamp (the glow at the top of the page, the pointer's light, the scan line and its bead, the lit copy of the name, the decrypt), the amber accent, the two-column poster and its large name, and the date tints. The summaries on the home went with them, and came back in December 2026.
 
 ## 10. Build (Elixir)
 
@@ -355,7 +357,7 @@ Plus `--hover` and `--card`, both `light-dark()` pairs. `--focus` is the same pa
 - **Deterministic:** no build timestamps; sorted iteration everywhere; identical output for identical sources and env.
 - **`mix site.verify`:** builds twice into temporary dirs, compares a SHA-256 over every file path and content, fails on mismatch, and prints the tree hash.
 - **`mix site.serve [--port 4000]`:** builds, serves `dist/` with Bandit and Plug, and applies the headers parsed from `dist/_headers`, so CSP violations show up locally exactly as in production. It polls `content/`, `templates/`, `assets/` and `lib/` mtimes every second and rebuilds on change (no file_system dep). Missing paths serve `404.html` with status 404, and `/x/` serves `/x/index.html`.
-- **Tests:** frontmatter parsing and validation (the `summary` field too), flat URLs, slugs (global uniqueness and reserved slugs), `_redirects`, escaping, timeline order, rows and years, no nav, no footer and no list pages, the home markup (name, position, timeline structure, no summary, the external project link and its label, no drafts, the line), the entry, project and 404 markup, the CSS invariants (the palette and its contrast, no accent, the fonts, focus, the line and its marks, the 404's broken line and its stutter, reduced-motion guards, no trace of the old designs), `security.txt` (its fields, its place, its type, and that it has not expired), CSP hashes (head.js and the speculation rules) and no inline style, the Markdown twins and `llms.txt`, the entry links and their escaping, the favicon pair and its script, the share images (size, palette, no metadata chunks, determinism, text wrapping, meta tags), the `stats` callouts, highlighted code (classes, every language's parser, plain text otherwise), callouts, diagrams (`Site.Diagram`: both kinds, every shape and edge, subgraphs, return edges, the phone drawing, escaping, classes only and a rule for each, what it refuses), the page transitions in CSS, and `site.js` run under node with stubs when `node` is installed (direction and names, the margins, Escape and the back links, the theme toggle, the entrance, the five presses on the name's mark), the scope (`radar.js` under node: the hold, the pulse against the echo, the three rings, the best score, Escape; its canvas rules; the home alone loads it), and a determinism smoke test, all using `test/fixtures/content`.
+- **Tests:** frontmatter parsing and validation (the `summary` field too), flat URLs, slugs (global uniqueness and reserved slugs), `_redirects`, escaping, timeline order, rows and years, no nav, no footer and no list pages, the home markup (name, position, timeline structure, the summaries, the two links in the corner, the external project link and its label, no drafts, the line), the entry, project and 404 markup, the CSS invariants (the palette and its contrast, no accent, the fonts, focus, the line and its marks, the 404's broken line and its stutter, reduced-motion guards, no trace of the old designs), `security.txt` (its fields, its place, its type, and that it has not expired), CSP hashes (head.js and the speculation rules) and no inline style, the Markdown twins and `llms.txt`, the entry links and their escaping, the favicon pair and its script, the share images (size, palette, no metadata chunks, determinism, text wrapping, meta tags), the `stats` callouts, highlighted code (classes, every language's parser, plain text otherwise), callouts, diagrams (`Site.Diagram`: both kinds, every shape and edge, subgraphs, return edges, the phone drawing, escaping, classes only and a rule for each, what it refuses), the page transitions in CSS, and `site.js` run under node with stubs when `node` is installed (direction and names, the margins, Escape and the back links, the theme toggle, the entrance, the five presses on the name's mark), the scope (`radar.js` under node: the hold, the pulse against the echo, the three rings, the best score, Escape; its canvas rules; the home alone loads it), and a determinism smoke test, all using `test/fixtures/content`.
 
 ## 11. Security headers (`dist/_headers`)
 
@@ -410,4 +412,4 @@ All drafts are Yoan's to edit.
 - **Drafts** (`draft: true`): *Security should unleash*, *Security pays in more than one currency*, *AI is a teammate*, *Comms is the staff skill*.
 - **Dropped at review:** the uses page and the cv page.
 
-The public timeline therefore has five entries, all in 2026: one note, one project and three essays. Their `summary` lines are kept in the files but no longer shown on the home.
+The public timeline therefore has five entries, all in 2026: one note, one project and three essays. Their `summary` lines are shown on the home.

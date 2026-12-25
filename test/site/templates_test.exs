@@ -154,6 +154,12 @@ defmodule Site.TemplatesTest do
     assert end_ =~ "All entries"
   end
 
+  test "an entry without a summary has no empty line under its title" do
+    entry = %Site.Entry{type: :note, slug: "x", title: "X", date: ~D[2026-10-28], html: ""}
+    row = entry |> Site.Log.row() |> Map.put(:n, 1)
+    refute Site.Templates.feed(%{years: [{2026, [row]}]}) =~ "entry-summary"
+  end
+
   test "a hostile title cannot break out of a template" do
     entry = %Site.Entry{
       type: :note,
@@ -168,8 +174,8 @@ defmodule Site.TemplatesTest do
     html = Site.Templates.feed(%{years: [{2026, [row]}]})
     assert html =~ "&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"
     refute html =~ "<script>"
-    # the summary is not on the home at all
-    refute html =~ "src=x"
+    assert html =~ ~S|<span class="entry-summary">&lt;img src=x&gt;</span>|
+    refute html =~ "<img"
 
     article =
       Site.Templates.article(%{
