@@ -34,6 +34,7 @@ defmodule Site.Render do
       Templates.home(%{
         name: content.home.title,
         role: Site.Config.role(),
+        github: Site.Config.github(),
         linkedin: Site.Config.linkedin(),
         years: Log.years(rows)
       })

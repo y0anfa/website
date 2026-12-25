@@ -196,8 +196,10 @@ defmodule Site.CSSTest do
       assert rule!(".skip-link:focus-visible") == "transform: none;"
     end
 
-    test "the home shows a title and a date, never a description" do
-      refute @code =~ "entry-desc"
+    test "a summary is quieter than its title: smaller, in the secondary grey" do
+      summary = rule!(".entry-summary")
+      assert summary =~ "color: var(--text-2);"
+      assert summary =~ "font-size: 15px;"
     end
   end
 
