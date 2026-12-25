@@ -3,16 +3,16 @@ defmodule Site.TemplatesTest do
 
   # Every `<%= expr %>` in a template must be one of:
   #   * escape(...)                                    interpolating a value
-  #   * raw(@content | @head_js | @speculation | @entry.html)   already-safe HTML
+  #   * raw(@content | @head_js | @speculation | @structured_data | @entry.html)   already safe
   #   * toggle() | back_icon()                         static partials
-  #   * bar(...) | feed(...) | meta(...) | article_end(...)     partials (linted themselves)
+  #   * bar(...) | feed(...) | meta(...) | read_on(...) | article_end(...)     partials (linted themselves)
   #   * a block opener: for / if / cond / case / unless
   # Anything else would put an unescaped value into a page.
   @allowed [
     ~r/\Aescape\(.+\)\z/s,
-    ~r/\Araw\(@(content|head_js|speculation|entry\.html)\)\z/,
+    ~r/\Araw\(@(content|head_js|speculation|structured_data|entry\.html)\)\z/,
     ~r/\A(toggle|back_icon)\(\)\z/,
-    ~r/\A(bar|feed|meta|article_end)\(%\{[^}]*\}\)\z/,
+    ~r/\A(bar|feed|meta|read_on|article_end)\(%\{[^}]*\}\)\z/,
     ~r/\A(for|if|cond|case|unless)\s/
   ]
 
@@ -67,6 +67,12 @@ defmodule Site.TemplatesTest do
     layout = File.read!("templates/layout.html.eex")
     rules = ~S|<script type="speculationrules"><%= raw(@speculation) %></script>|
 
+    # data for search engines, which the browser never runs
+    data =
+      ~S|<%= if @structured_data do %><script type="application/ld+json"><%= raw(@structured_data) %></script>|
+
+    assert layout =~ data
+
     # a <script> without attributes is the head.js inline script
     assert Regex.scan(~r{<script>(.*?)</script>}s, layout) |> Enum.map(&List.last/1) ==
              ["<%= raw(@head_js) %>"]
@@ -78,7 +84,7 @@ defmodule Site.TemplatesTest do
     # every other script tag points at a file
     for line <- String.split(layout, "\n"),
         line =~ "<script",
-        line not in ["<script><%= raw(@head_js) %></script>", rules] do
+        line not in ["<% end %><script><%= raw(@head_js) %></script>", rules, data] do
       assert line =~ "src=", "inline script without src: #{line}"
     end
   end
@@ -181,8 +187,13 @@ defmodule Site.TemplatesTest do
       Site.Templates.article(%{
         entry: entry,
         meta: Site.View.article_meta(entry),
-        links: Site.View.entry_links(entry)
+        links: Site.View.entry_links(entry),
+        author: Site.View.author(),
+        next: Site.View.next_read(entry, [entry, %{entry | slug: "y"}])
       })
+
+    assert article =~ ~S|<span class="next-title">&quot;&gt;&lt;script&gt;|
+    assert article =~ ~S|<span class="next-summary">&lt;img src=x&gt;</span>|
 
     refute article =~ "<script>"
     assert article =~ "<p>ok</p>"

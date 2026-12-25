@@ -30,10 +30,75 @@ defmodule Site.View do
   @spec long_date(Date.t()) :: String.t()
   def long_date(%Date{} = date), do: Calendar.strftime(date, "%-d %b %Y")
 
-  @doc "Meta line of an entry: its full date, and nothing else."
+  @doc "Meta line of an entry: its full date, then, but for a project, its reading time."
   @spec article_meta(Entry.t()) :: [part()]
   def article_meta(%Entry{} = entry) do
-    [%{text: long_date(entry.date), datetime: Date.to_iso8601(entry.date)}]
+    date = %{text: long_date(entry.date), datetime: Date.to_iso8601(entry.date)}
+
+    case entry.type do
+      :project -> [date]
+      _ -> [date, %{text: "#{reading_minutes(entry.body || "")} min read"}]
+    end
+  end
+
+  @words_per_minute 230
+
+  @doc """
+  Minutes to read a Markdown body, at #{@words_per_minute} words a minute, never
+  under one. Fenced blocks (code, diagrams, stats) are looked at, not read, so
+  they do not count.
+
+      iex> Site.View.reading_minutes("Two words.")
+      1
+      iex> Site.View.reading_minutes(String.duplicate("word ", 700))
+      3
+  """
+  @spec reading_minutes(String.t()) :: pos_integer()
+  def reading_minutes(markdown) do
+    words =
+      ~r/^(`{3,}|~{3,}).*?^\1/ms
+      |> Regex.replace(markdown, "")
+      |> String.split()
+      |> Enum.count(&(&1 =~ ~r/[\p{L}\p{N}]/u))
+
+    max(1, round(words / @words_per_minute))
+  end
+
+  @doc """
+  What to read after an entry: the next older essay or note, and after the oldest
+  one the newest, so the end of a page always leads on. `nil` when there is no
+  other. Takes the entries in timeline order.
+  """
+  @spec next_read(Entry.t(), [Entry.t()]) ::
+          %{href: String.t(), title: String.t(), summary: String.t()} | nil
+  def next_read(%Entry{slug: slug}, entries) do
+    {newer, [_self | older]} = Enum.split_while(entries, &(&1.slug != slug))
+
+    case Enum.find(older ++ newer, &(&1.type != :project)) do
+      nil ->
+        nil
+
+      next ->
+        %{
+          href: Entry.path(next),
+          title: next.title,
+          summary: next.summary || next.description || ""
+        }
+    end
+  end
+
+  @doc "The author line at the end of an entry: who wrote it, and where to find them."
+  @spec author() :: %{atom() => String.t()}
+  def author do
+    %{title: title, company: company, url: url} = Site.Config.role()
+
+    %{
+      name: Site.Config.name(),
+      job: String.downcase(title),
+      company: company,
+      company_url: url,
+      linkedin: Site.Config.linkedin()
+    }
   end
 
   @doc "The facts under a project's tagline: `active · Go, YAML · github.com/y0anfa/rhino`."

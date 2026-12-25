@@ -24,6 +24,8 @@ defmodule Site.BuildTest do
     _headers
     _redirects
     robots.txt
+    sitemap.xml
+    feed.xml
     .well-known/security.txt
     llms.txt
     escape-me.md
@@ -92,8 +94,9 @@ defmodule Site.BuildTest do
       assert page(tree, "_redirects") == Site.Redirects.render()
     end
 
-    test "robots.txt allows everything and names no sitemap", %{tree: tree} do
-      assert page(tree, "robots.txt") == "User-agent: *\nAllow: /\n"
+    test "robots.txt allows everything and names the sitemap", %{tree: tree} do
+      assert page(tree, "robots.txt") ==
+               "User-agent: *\nAllow: /\n\nSitemap: https://yoanfaure.com/sitemap.xml\n"
     end
 
     test "security.txt is written under .well-known, as rendered", %{tree: tree} do
@@ -297,8 +300,8 @@ defmodule Site.BuildTest do
         refute html =~ "site-footer", path
         refute html =~ "built from", path
         refute html =~ "mailto:", path
-        # LinkedIn only in the home's corner
-        if path != "index.html", do: refute(html =~ "linkedin", path)
+        # LinkedIn in the home's corner and an entry's author line, not on the 404
+        if path == "404.html", do: refute(html =~ "linkedin", path)
       end
     end
 
@@ -517,12 +520,12 @@ defmodule Site.BuildTest do
   end
 
   describe "entries and the 404" do
-    test "an article: the meta line is the full date only, then h1, the text and the end",
+    test "an article: the meta line is the full date and the reading time, then h1, the text and the end",
          %{tree: tree} do
       html = page(tree, "first-essay/index.html")
 
       assert html =~
-               ~r{<main id="main" class="article">\s*<article>\s*<p class="meta"><time datetime="2026-03-28">28 Mar 2026</time></p>\s*<h1>First essay</h1>\s*<div class="prose">}
+               ~r{<main id="main" class="article">\s*<article>\s*<p class="meta"><time datetime="2026-03-28">28 Mar 2026</time><span class="sep" aria-hidden="true"> · </span><span>1 min read</span></p>\s*<h1>First essay</h1>\s*<div class="prose">}
 
       assert html =~ ~s(<h2 id="a-heading">)
       assert html =~ "<table>"
@@ -531,7 +534,10 @@ defmodule Site.BuildTest do
       assert html =~ ~r{</svg>\s*All entries\s*</a>}
 
       note = page(tree, "small-note/index.html")
-      assert note =~ ~s(<p class="meta"><time datetime="2026-10-28">28 Oct 2026</time></p>)
+
+      assert note =~
+               ~r{<p class="meta"><time datetime="2026-10-28">28 Oct 2026</time>.*1 min read}
+
       refute note =~ "·······"
     end
 
@@ -597,7 +603,10 @@ defmodule Site.BuildTest do
     test "no page contains an unexpected inline script", %{tree: tree} do
       for {path, html} <- tree, String.ends_with?(path, ".html") do
         inline =
-          Regex.scan(~r{<script(?![^>]*\ssrc=)[^>]*>(.*?)</script>}s, html)
+          Regex.scan(
+            ~r{<script(?![^>]*\ssrc=)(?! type="application/ld\+json")[^>]*>(.*?)</script>}s,
+            html
+          )
           |> Enum.map(&List.last/1)
 
         assert inline == [@head_js, Site.Speculation.rules()],

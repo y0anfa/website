@@ -9,6 +9,7 @@
 <%= raw(@entry.html) %>
     </div>
 
+<%= read_on(%{author: @author, next: @next}) %>
 <%= article_end(%{links: @links}) %>
   </article>
 </main>

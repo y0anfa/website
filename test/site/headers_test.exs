@@ -71,6 +71,7 @@ defmodule Site.HeadersTest do
                %{pattern: "/*", headers: all},
                %{pattern: "/*.md"},
                %{pattern: "/llms.txt"},
+               %{pattern: "/feed.xml", headers: feed},
                %{pattern: "/.well-known/security.txt", headers: security_txt},
                %{pattern: "/assets/fonts/*", headers: fonts}
              ] = rules
@@ -78,6 +79,7 @@ defmodule Site.HeadersTest do
       assert {"X-Frame-Options", "DENY"} in all
       assert {"Content-Security-Policy", Headers.csp(@hash)} in all
       assert fonts == [{"Cache-Control", "public, max-age=31536000, immutable"}]
+      assert feed == [{"Content-Type", "application/rss+xml; charset=utf-8"}]
       assert security_txt == [{"Content-Type", "text/plain; charset=utf-8"}]
     end
 

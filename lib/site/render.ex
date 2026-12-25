@@ -65,9 +65,13 @@ defmodule Site.Render do
   end
 
   defp entry_pages(content, context) do
-    for %Entry{} = entry <- Content.entries(content) do
+    entries = content |> Content.entries() |> Log.sort()
+
+    for %Entry{} = entry <- entries do
       links = View.entry_links(entry)
       meta = View.article_meta(entry)
+      author = View.author()
+      next = View.next_read(entry, entries)
 
       inner =
         case entry.type do
@@ -76,11 +80,19 @@ defmodule Site.Render do
               entry: entry,
               meta: meta,
               facts: View.project_facts(entry),
-              links: links
+              links: links,
+              author: author,
+              next: next
             })
 
           _ ->
-            Templates.article(%{entry: entry, meta: meta, links: links})
+            Templates.article(%{
+              entry: entry,
+              meta: meta,
+              links: links,
+              author: author,
+              next: next
+            })
         end
 
       page(context, Entry.path(entry), inner,
@@ -89,6 +101,8 @@ defmodule Site.Render do
         markdown: links.markdown,
         og_image: Site.OG.url(entry.slug),
         og_type: if(entry.type == :project, do: "website", else: "article"),
+        published: if(entry.type != :project, do: entry.date),
+        structured_data: Site.StructuredData.render(entry),
         page_key: "#{entry.type}"
       )
     end
@@ -108,6 +122,8 @@ defmodule Site.Render do
       url: Keyword.fetch!(opts, :url),
       og_image: Keyword.get(opts, :og_image),
       og_type: Keyword.get(opts, :og_type, "website"),
+      published: Keyword.get(opts, :published),
+      structured_data: Keyword.get(opts, :structured_data),
       page_key: Keyword.fetch!(opts, :page_key),
       skip: Keyword.get(opts, :skip, %{href: "#main", label: "Skip to the content"}),
       scripts: Keyword.get(opts, :scripts, @scripts),
