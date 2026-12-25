@@ -22,7 +22,7 @@
 @font-face {
   font-family: "Inter";
   src: url("/assets/fonts/InterVariable.woff2") format("woff2");
-  font-weight: 100 900;
+  font-weight: 400 600;
   font-style: normal;
   font-display: swap;
 }
@@ -30,7 +30,7 @@
 @font-face {
   font-family: "Inter";
   src: url("/assets/fonts/InterVariable-Italic.woff2") format("woff2");
-  font-weight: 100 900;
+  font-weight: 400 600;
   font-style: italic;
   font-display: swap;
 }
@@ -492,26 +492,27 @@ a:is(:hover, :focus-visible) > .link-out {
 }
 
 /* ---------- home: the entrance ----------
-   Once, on a fresh load (site.js adds .intro): the line is drawn from the top and
+   Once, on a fresh load (site.js adds .intro), all of it within a second, so nobody
+   waits for the words: the line is drawn from the top and
    each mark appears as it passes, with its words (--at, from site.js). The words
-   do not fade in: they glitch in, for half a second, like a signal locking on.
+   do not fade in: they glitch in, briefly, like a signal locking on.
    Never when a page transition brings the home back, never under reduced motion. */
 
 @media (prefers-reduced-motion: no-preference) {
   .intro .line path {
-    animation: draw 1200ms cubic-bezier(0.3, 0, 0.1, 1) both;
+    animation: draw 600ms cubic-bezier(0.3, 0, 0.1, 1) both;
   }
 
   .intro :is(.identity, .entry-row)::before {
-    animation: tie 380ms var(--ease) var(--at, 600ms) both;
+    animation: tie 240ms var(--ease) var(--at, 300ms) both;
   }
 
   .intro .year {
-    animation: arrive 700ms var(--ease) var(--at, 300ms) both;
+    animation: arrive 400ms var(--ease) var(--at, 150ms) both;
   }
 
   .intro :is(.identity, .entry-row) > * {
-    animation: glitch 560ms step-end var(--at, 300ms) both;
+    animation: glitch 400ms step-end var(--at, 150ms) both;
   }
 }
 
@@ -1052,8 +1053,9 @@ body:not([data-page="home"])::before {
 
 /* ---------- diagrams (Markdown ```mermaid blocks) ----------
    Drawn at build time as inline SVG with classes only (Site.Diagram). A diagram
-   wider than the column is scaled down to fit it; on a phone, where that would
-   make its words too small to read, it keeps its size and scrolls in its figure. */
+   wider than the column is scaled down to fit it. On a phone that would make its
+   words too small to read: a flowchart has a second drawing, one column of nodes
+   that fits (.d-narrow), and a sequence diagram scrolls in its figure. */
 
 .diagram {
   margin-block: 32px;
@@ -1065,6 +1067,10 @@ body:not([data-page="home"])::before {
   max-width: 100%;
   height: auto;
   margin-inline: auto;
+}
+
+.diagram .d-narrow {
+  display: none;
 }
 
 .diagram {
@@ -1370,9 +1376,18 @@ body:not([data-page="home"])::before {
     text-align: left;
   }
 
-  /* a wide diagram keeps its size and scrolls in its figure */
-  .diagram svg {
+  /* a wide flowchart gives way to its one-column drawing; a sequence diagram keeps
+     its size and scrolls in its figure */
+  .diagram svg:not(.d-narrow) {
     max-width: none;
+  }
+
+  .diagram .d-wide {
+    display: none;
+  }
+
+  .diagram .d-narrow {
+    display: block;
   }
 }
 

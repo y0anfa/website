@@ -48,11 +48,11 @@ Frontmatter sits between `---` lines.
 - **projects:** `title`, `date`, `tagline` and `status` (required; `active`, `wip` or `archived`). `link` and `stack` are optional.
 - **home.md:** `title` and `description` (required), `tagline` (optional).
 
-Markdown uses GitHub-flavoured extensions: tables, strikethrough, autolinks, footnotes and heading ids. Raw HTML is not rendered.
+Markdown uses GitHub-flavoured extensions: tables, strikethrough, autolinks, footnotes and heading ids. Raw HTML is not rendered. Type plain quotes, `--` and `...`: they come out as curly quotes, an en dash and an ellipsis, except in code.
 
 - **Code** is highlighted at build time, in greys only. Name the language on the fence: `bash` (or `sh`), `diff`, `dockerfile`, `elixir`, `go`, `hcl`, `javascript`, `json`, `python`, `rust`, `sql`, `toml`, `typescript` or `yaml`. Any other language is shown as plain text; to add one, add its `lumis_wasm_<language>` package to `mix.exs`.
 - **Callouts** are GitHub alerts: a quote that starts with `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]`. Words after the tag replace the title.
-- **Diagrams** are fenced blocks tagged `mermaid`, drawn at build time as inline SVG in the page's greys. Two kinds work: flowcharts (`graph TD` or `flowchart LR`, the usual node shapes, labelled arrows, one level of `subgraph`) and sequence diagrams (`sequenceDiagram`, participants, messages, notes, `loop`/`opt`/`alt`/`par` frames). Anything else stays a code block, so you see it did not parse. [SPEC.md §5](SPEC.md#5-content-model) lists the exact syntax.
+- **Diagrams** are fenced blocks tagged `mermaid`, drawn at build time as inline SVG in the page's greys. Two kinds work: flowcharts (`graph TD` or `flowchart LR`, the usual node shapes, labelled arrows, one level of `subgraph`) and sequence diagrams (`sequenceDiagram`, participants, messages, notes, `loop`/`opt`/`alt`/`par` frames). Anything else stays a code block, so you see it did not parse. [SPEC.md §5](SPEC.md#5-content-model) lists the exact syntax. On a phone, a flowchart too wide for the screen is shown as one column of nodes, drawn from the same source.
 
 A fenced block with the info string `stats` becomes a row of stat callouts, one `value | label` per line (see [SPEC.md §5](SPEC.md#5-content-model)):
 
@@ -89,6 +89,19 @@ The font for the images is a TTF in `priv/og-fonts/` (`Inter-Bold.ttf`, with its
 
 Text is Inter (variable, with its optical-size axis: `assets/fonts/InterVariable.woff2` and `InterVariable-Italic.woff2`). JetBrains Mono (400 only) is used for code. Both are self-hosted, with no request to Google Fonts or any other host, and their licences sit next to them (`Inter-OFL.txt`, `JetBrainsMono-OFL.txt`).
 
+The three files are subsets, so a page loads about 50 KB of font instead of 350. They hold Latin, common punctuation, arrows and a few signs, and Inter only the weights in use (400 to 600). A character outside the ranges falls back to a system font; `test/site/fonts_test.exs` fails if the content uses one. To rebuild a file from the full upstream release ([Inter](https://github.com/rsms/inter), [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono)), with [uv](https://docs.astral.sh/uv/) installed:
+
+```sh
+U="U+0020-007E,U+00A0-017F,U+2010-2026,U+2030,U+2032-2033,U+2039-203A,U+20AC,U+2122,U+2190-2199,U+2212,U+2248,U+2260,U+2264-2265"
+
+# Inter, and the same for InterVariable-Italic
+uvx --with brotli --from fonttools fonttools varLib.instancer InterVariable.woff2 wght=400:600 -o inter.ttf
+uvx --with brotli --from fonttools pyftsubset inter.ttf --unicodes="$U" --layout-features+=tnum --flavor=woff2 --output-file=assets/fonts/InterVariable.woff2
+
+# JetBrains Mono, with the box-drawing characters
+uvx --with brotli --from fonttools pyftsubset JetBrainsMono-Regular.woff2 --unicodes="$U,U+2500-257F" --flavor=woff2 --output-file=assets/fonts/JetBrainsMono-Regular.woff2
+```
+
 ## Deploy
 
 A push to `main` runs [.github/workflows/deploy.yml](.github/workflows/deploy.yml). It can also be started by hand with `workflow_dispatch`.
@@ -105,12 +118,12 @@ A push to `main` runs [.github/workflows/deploy.yml](.github/workflows/deploy.ym
 - Both zones are on Cloudflare. Mail for `@yoanfau.re` stays on OVH (keep its MX and SPF records). `hi@yoanfaure.com` uses Cloudflare Email Routing.
 - The API token in `CLOUDFLARE_API_TOKEN` must cover both zones.
 
+Always Use HTTPS, Email Routing for `hi@yoanfaure.com` and DNSSEC on both zones are on (checked on 25 December 2026).
+
 Owner steps still open:
 
-1. In Cloudflare, turn on **Always Use HTTPS** and turn off **Email Address Obfuscation** for `yoanfaure.com`.
-2. Set up Email Routing for `hi@yoanfaure.com`.
-3. Re-enable DNSSEC for both zones in Cloudflare, and add each DS record at its registrar.
-4. Optional, later: submit `yoanfaure.com` to the HSTS preload list. The list requires the `preload` directive, which the `Strict-Transport-Security` header in `_headers` does not have yet.
+1. In Cloudflare, check that **Email Address Obfuscation** is off for `yoanfaure.com`.
+2. Optional, later: submit `yoanfaure.com` to the HSTS preload list, which requires the `preload` directive that the `Strict-Transport-Security` header in `_headers` does not have yet.
 
 ## Security
 

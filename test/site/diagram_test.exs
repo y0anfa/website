@@ -10,6 +10,10 @@ defmodule Site.DiagramTest do
     html
   end
 
+  # A flowchart too wide for a phone comes out twice: as written, then in one column.
+  defp wide(html), do: html |> String.split(~s(<svg class="d-narrow")) |> hd()
+  defp narrow(html), do: html |> String.split(~s(<svg class="d-narrow")) |> Enum.at(1)
+
   defp count(html, pattern), do: length(Regex.scan(pattern, html))
 
   defp size(html) do
@@ -112,6 +116,7 @@ defmodule Site.DiagramTest do
         svg(
           "graph TD\n  A --> B\n  A --- C\n  A -.-> D\n  A ==> E\n  A -->|piped| F\n  A -- worded --> G"
         )
+        |> wide()
 
       assert count(html, ~r/class="d-edge d-dashed"/) == 1
       assert count(html, ~r/class="d-edge d-thick"/) == 1
@@ -203,6 +208,111 @@ defmodule Site.DiagramTest do
       assert html =~ ">alt ok</text>"
       assert html =~ ">not ok</text>"
       assert html =~ ">loop retry</text>"
+    end
+  end
+
+  describe "on a phone" do
+    @phone 304
+    @review """
+    flowchart TD
+      P[New push on a pull request] --> Q{Same as an earlier push?}
+      Q -->|yes| R[Reuse the earlier review]
+      Q -->|no| S[Scanners<br>Semgrep, betterleaks, osv-scanner, zizmor]
+      S --> V[Verifier]
+      V -->|P1| C[Comments on the pull request]
+      V -.->|every finding| D[(Findings data)]
+      D -->|again| S
+    """
+
+    # each node's box in the narrow drawing, in page order: {x, y, w, h}
+    defp rects(html) do
+      for [_ | box] <-
+            Regex.scan(
+              ~r/<rect class="d-node" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/,
+              html
+            ),
+          do: box |> Enum.map(&elem(Float.parse(&1), 0)) |> List.to_tuple()
+    end
+
+    test "a wide flowchart has a second drawing that fits, a small one does not" do
+      html = svg(@review)
+      assert count(html, ~r/<svg /) == 2
+      assert html =~ ~s(<svg class="d-wide")
+
+      [_, w] = Regex.run(~r/width="([\d.]+)"/, narrow(html))
+      assert elem(Float.parse(w), 0) <= @phone
+
+      assert count(svg("graph TD\n  A --> B"), ~r/<svg /) == 1
+
+      assert count(
+               svg(
+                 "sequenceDiagram\n  A->>B: a message far wider than any phone is, by a lot, truly"
+               ),
+               ~r/<svg /
+             ) == 1
+    end
+
+    test "both drawings say the same thing, and lose no node, edge or label" do
+      html = svg(@review)
+      assert [[same], [same]] = Regex.scan(~r/aria-label="[^"]*"/, html)
+
+      for drawing <- [wide(html), narrow(html)] do
+        assert count(drawing, ~r/class="d-node"/) == 7
+        assert count(drawing, ~r/class="d-head"/) == 7
+
+        for label <- ["yes", "no", "P1", "every finding", "again"],
+            do: assert(drawing =~ ">#{label}</tspan>")
+      end
+    end
+
+    test "one node to a row, none over another" do
+      for source <- [
+            @review,
+            "graph LR\n  A[One node] --> B[Another node] --> C[A third node]\n  A --> C\n  C --> A"
+          ] do
+        boxes = source |> svg() |> narrow() |> rects()
+        assert length(boxes) >= 3
+
+        for [{_, y, _, h}, {_, next, _, _}] <- Enum.chunk_every(boxes, 2, 1, :discard) do
+          assert next >= y + h + 24
+        end
+      end
+    end
+
+    test "a branch is followed to its end, and a subgraph's nodes stay together" do
+      names = fn source ->
+        for [_, name] <-
+              Regex.scan(~r/<tspan x="[^"]*" y="[^"]*">(Node \w)</, narrow(svg(source))),
+            do: name
+      end
+
+      assert names.(
+               "graph LR\n  A[Node a] --> B[Node b] --> C[Node c]\n  A --> D[Node d] --> E[Node e]"
+             ) ==
+               ["Node a", "Node b", "Node c", "Node d", "Node e"]
+
+      assert names.(
+               "graph LR\n  subgraph S\n  B[Node b]\n  D[Node d]\n  end\n  A[Node a] --> B --> C[Node c]\n  A --> D"
+             ) == ["Node a", "Node b", "Node d", "Node c"]
+    end
+
+    test "a long name is broken, and only the details under it are grey" do
+      html =
+        narrow(
+          svg(
+            "graph LR\n  A[A name so long that it has to be broken on a phone<br>detail] --> B[Another]"
+          )
+        )
+
+      assert count(html, ~r/<tspan x=/) >= 3
+      assert count(html, ~r/<tspan class="d-sub"[^>]*>detail</) == 1
+      assert count(html, ~r/class="d-sub"/) == 1
+    end
+
+    test "the stylesheet shows one drawing at a time" do
+      assert @css =~ ~r/\n\.diagram \.d-narrow \{\s*display: none;/
+      assert @css =~ ~r/\n  \.diagram \.d-wide \{\s*display: none;/
+      assert @css =~ ~r/\n  \.diagram \.d-narrow \{\s*display: block;/
     end
   end
 

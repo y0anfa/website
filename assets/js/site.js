@@ -392,7 +392,7 @@
     // Each mark appears as the drawn line reaches it: --at is its moment.
     function time() {
       for (var i = 0; i < rows.length; i++) {
-        var when = Math.round(160 + ((rows[i].y - window.scrollY) / H) * 820);
+        var when = Math.round(60 + ((rows[i].y - window.scrollY) / H) * 400);
         rows[i].el.style.setProperty('--at', when + 'ms');
       }
     }
