@@ -41,6 +41,15 @@ defmodule Site.MarkdownTest do
     assert html("## A heading here\n") =~ ~s(<h2 id="a-heading-here">)
   end
 
+  test "quotes, dashes and ellipses are typographic in text, as typed in code" do
+    out = html("It's \"so\" -- yes... `a -- \"b\"`\n\n```\nit's -- \"c\"\n```\n")
+
+    assert out =~ "It’s “so” – yes…"
+    assert out =~ "<code>a -- &quot;b&quot;</code>"
+    assert out =~ "it&#39;s -- &quot;c&quot;" or out =~ "it's -- &quot;c&quot;"
+    assert html("## What I'd do\n") =~ ~s(<h2 id="what-id-do">)
+  end
+
   describe "code blocks" do
     test "are highlighted with classes, never with inline styles" do
       out = html("```elixir\n# say it\nIO.puts(\"<hi>\")\n```\n")

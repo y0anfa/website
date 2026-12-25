@@ -17,6 +17,9 @@ defmodule Site.Diagram do
   Anything else (another diagram type, a line that does not parse) is an
   `:error`: the caller keeps the block as code, so a typo shows up instead of
   vanishing.
+
+  A flowchart too wide for a phone is drawn twice: as written, and as one column
+  of nodes that fits a phone. `site.css` shows one or the other.
   """
 
   import Site.HTML, only: [escape: 1]
@@ -27,6 +30,8 @@ defmodule Site.Diagram do
   @small 12
   @line 20
   @pad 8
+  # the reading column of a 360px phone, the narrowest the site is laid out for
+  @phone 304
 
   @doc "Renders Mermaid source to a `<figure class=\"diagram\">`, or `:error`."
   @spec render(String.t()) :: result()
@@ -96,14 +101,15 @@ defmodule Site.Diagram do
     if rounded == trunc(rounded), do: Integer.to_string(trunc(rounded)), else: "#{rounded}"
   end
 
-  defp text(lines, x, y, class, rest_class \\ nil, anchor \\ "middle") do
+  # The first `heads` lines are the name of a node; the lines after them get `rest_class`.
+  defp text(lines, x, y, class, rest_class \\ nil, anchor \\ "middle", heads \\ 1) do
     top = y - (length(lines) - 1) * @line / 2
 
     spans =
       lines
       |> Enum.with_index()
       |> Enum.map_join(fn {line, i} ->
-        attr = if i > 0 and rest_class, do: ~s( class="#{rest_class}"), else: ""
+        attr = if i >= heads and rest_class, do: ~s( class="#{rest_class}"), else: ""
         ~s(<tspan#{attr} x="#{n(x)}" y="#{n(top + i * @line)}">#{escape(line)}</tspan>)
       end)
 
@@ -128,9 +134,13 @@ defmodule Site.Diagram do
       else: ~s(<path class="d-head" d="M#{n(tx)} #{n(ty)} L#{a} L#{b} Z"/>)
   end
 
-  defp figure(body, w, h, summary) do
-    ~s(<figure class="diagram"><svg viewBox="0 0 #{n(w)} #{n(h)}" width="#{n(w)}" height="#{n(h)}" role="img" aria-label="#{escape(summary)}">) <>
-      body <> "</svg></figure>"
+  defp figure(svgs), do: ~s(<figure class="diagram">#{svgs}</figure>)
+
+  defp svg(body, w, h, summary, class \\ nil) do
+    class = if class, do: ~s( class="#{class}"), else: ""
+
+    ~s(<svg#{class} viewBox="0 0 #{n(w)} #{n(h)}" width="#{n(w)}" height="#{n(h)}" role="img" aria-label="#{escape(summary)}">) <>
+      body <> "</svg>"
   end
 
   # == flowcharts =============================================================
@@ -350,7 +360,17 @@ defmodule Site.Diagram do
           "#{from} to #{to}#{via}"
         end)
 
-    {:ok, figure(body, w, h, summary)}
+    if w > @phone do
+      {narrow, narrow_w, narrow_h} = column(graph, edges, ranks)
+
+      {:ok,
+       figure(
+         svg(body, w, h, summary, "d-wide") <>
+           svg(narrow, narrow_w, narrow_h, summary, "d-narrow")
+       )}
+    else
+      {:ok, figure(svg(body, w, h, summary))}
+    end
   end
 
   defp node_size(%{label: lines, shape: shape}) do
@@ -550,7 +570,15 @@ defmodule Site.Diagram do
       end
 
     shape <>
-      text(node.label, cx, if(node.shape == :cylinder, do: cy + 4, else: cy), "d-label", "d-sub")
+      text(
+        node.label,
+        cx,
+        if(node.shape == :cylinder, do: cy + 4, else: cy),
+        "d-label",
+        "d-sub",
+        "middle",
+        Map.get(node, :heads, 1)
+      )
   end
 
   defp draw_edge(edge, boxes, ranks, dir) do
@@ -610,17 +638,6 @@ defmodule Site.Diagram do
           {d, {bx, out}, {bx, b.y + b.h}, {(far + bx) / 2, out}}
       end
 
-    class =
-      case edge.kind do
-        kind when kind in [:dotted, :dotted_line] -> "d-edge d-dashed"
-        :thick -> "d-edge d-thick"
-        _ -> "d-edge"
-      end
-
-    path = ~s(<path class="#{class}" d="#{d}"/>)
-
-    arrow = if edge.kind in [:line, :dotted_line], do: "", else: head(tip, from)
-
     words =
       case edge.label do
         nil ->
@@ -641,7 +658,20 @@ defmodule Site.Diagram do
           rect(mx - w / 2, my - h / 2, w, h, "d-mask") <> text(lines, mx, my, "d-edge-label")
       end
 
-    path <> arrow <> words
+    stroke(edge.kind, d, tip, from) <> words
+  end
+
+  # The line of an edge, and its arrowhead at `tip` if it has one.
+  defp stroke(kind, d, tip, from) do
+    class =
+      case kind do
+        kind when kind in [:dotted, :dotted_line] -> "d-edge d-dashed"
+        :thick -> "d-edge d-thick"
+        _ -> "d-edge"
+      end
+
+    arrow = if kind in [:line, :dotted_line], do: "", else: head(tip, from)
+    ~s(<path class="#{class}" d="#{d}"/>) <> arrow
   end
 
   # A forward edge: straight down (or across) to halfway, a rounded turn, along
@@ -682,6 +712,205 @@ defmodule Site.Diagram do
     d = "M#{n(sx)} #{n(sy)} C#{n(c1x)} #{n(c1y)} #{n(c2x)} #{n(c2y)} #{n(ex)} #{n(ey)}"
     middle = {(sx + 3 * c1x + 3 * c2x + ex) / 8, (sy + 3 * c1y + 3 * c2y + ey) / 8}
     {d, if(c2 == e, do: s, else: c2), e, middle}
+  end
+
+  # -- flowchart in one column, for a phone --------------------------------------
+
+  # One node to a row, each branch followed to its end before the next begins. An
+  # edge to the next row goes straight down. Any other runs in a lane beside the
+  # column: on the left going down, on the right going back up. Edges out of one
+  # node share its lane, so a fan-out reads as a tree.
+  defp column(graph, edges, ranks) do
+    order = column_order(graph, edges, ranks)
+    row = order |> Enum.with_index() |> Map.new()
+    step = &(row[&1.to] - row[&1.from])
+    down = Enum.filter(edges, &(step.(&1) > 1))
+    up = Enum.filter(edges, &(step.(&1) < 0))
+    {down_lanes, up_lanes} = {lanes(down, row), lanes(up, row)}
+
+    inset = if graph.groups == [], do: 0, else: 10
+    {left, right} = {@pad + inset + lanes_width(down_lanes), @pad + inset + lanes_width(up_lanes)}
+    nodes = Map.new(graph.nodes, fn {id, node} -> {id, fit(node, @phone - left - right)} end)
+    across = nodes |> Map.values() |> Enum.map(& &1.w) |> Enum.max()
+
+    {boxes, bottom} = stack(order, nodes, edges, left + across / 2 + 0.5)
+
+    beside =
+      for edge <- edges, edge.label, step.(edge) == 1 do
+        left + across / 2 + 6 + widest(edge.label, @small) + @pad
+      end
+
+    titles = for title <- graph.groups, do: widest(title, @small) + 28 + 2 * @pad
+    w = Enum.max([left + across + right + 1 | beside ++ titles])
+
+    groups =
+      for {title, index} <- Enum.with_index(graph.groups),
+          members = for(id <- order, nodes[id].group == index, do: boxes[id]),
+          members != [] do
+        {first, last} = {hd(members), List.last(members)}
+        y = first.y - 32
+        %{title: title, x: @pad + 0.5, y: y, w: w - 2 * @pad - 1, h: last.y + last.h + 14 - y}
+      end
+
+    down_ends = {MapSet.new(down, & &1.from), MapSet.new(down, & &1.to)}
+    up_ends = {MapSet.new(up, & &1.from), MapSet.new(up, & &1.to)}
+    # the edges of the column: where the innermost lanes are measured from
+    {x0, x1} = {left + 0.5, left + across + 0.5}
+
+    lines =
+      Enum.map_join(edges, fn edge ->
+        case step.(edge) do
+          1 -> draw_edge(edge, boxes, row, :td)
+          n when n > 1 -> lane_edge(edge, nodes, boxes, x0, -1, down_lanes[edge.from], down_ends)
+          _ -> lane_edge(edge, nodes, boxes, x1, 1, up_lanes[edge.from], up_ends)
+        end
+      end)
+
+    body =
+      Enum.map_join(groups, &draw_group/1) <>
+        lines <>
+        Enum.map_join(groups, &draw_group_title/1) <>
+        Enum.map_join(order, &draw_node(nodes[&1], boxes[&1]))
+
+    past = if Enum.any?(nodes, fn {_, node} -> node.group end), do: 14, else: 0
+    {body, w, bottom + past + @pad}
+  end
+
+  # Depth first from the nodes nothing leads to, every node after those that lead
+  # to it. The nodes of a subgraph then close up behind its first one.
+  defp column_order(graph, edges, ranks) do
+    out =
+      edges
+      |> Enum.filter(&(ranks[&1.to] > ranks[&1.from]))
+      |> Enum.group_by(& &1.from, & &1.to)
+
+    roots = graph.order |> Enum.filter(&(ranks[&1] == 0)) |> Enum.reverse()
+    {order, _} = Enum.reduce(roots, {[], MapSet.new()}, &follow(&1, out, &2))
+
+    order
+    |> Enum.flat_map(fn id ->
+      case graph.nodes[id].group do
+        nil -> [id]
+        group -> Enum.filter(order, &(graph.nodes[&1].group == group))
+      end
+    end)
+    |> Enum.uniq()
+  end
+
+  defp follow(id, out, {order, seen}) do
+    if MapSet.member?(seen, id) do
+      {order, seen}
+    else
+      next = out |> Map.get(id, []) |> Enum.reverse()
+      {order, seen} = Enum.reduce(next, {order, MapSet.put(seen, id)}, &follow(&1, out, &2))
+      {[id | order], seen}
+    end
+  end
+
+  # A lane for each node that needs one, 0 next to the column. Two nodes share a
+  # lane when their edges never run side by side; the short ones stay close.
+  defp lanes(edges, row) do
+    edges
+    |> Enum.group_by(& &1.from, &row[&1.to])
+    |> Enum.map(fn {from, to} ->
+      {from, Enum.min([row[from] | to]), Enum.max([row[from] | to])}
+    end)
+    |> Enum.sort_by(fn {_, lo, hi} -> {hi - lo, lo} end)
+    |> Enum.reduce({%{}, []}, fn {from, lo, hi}, {lanes, taken} ->
+      lane =
+        Enum.find(0..length(taken), fn lane ->
+          not Enum.any?(taken, fn {other, l, h} -> other == lane and lo < h and l < hi end)
+        end)
+
+      {Map.put(lanes, from, lane), [{lane, lo, hi} | taken]}
+    end)
+    |> elem(0)
+  end
+
+  @leg 18
+  @lane 14
+
+  defp lanes_width(lanes) when lanes == %{}, do: 0
+  defp lanes_width(lanes), do: @leg + @lane * (lanes |> Map.values() |> Enum.max())
+
+  # A node no wider than `room`, its lines broken where they have to be.
+  defp fit(node, room) do
+    text = room - if(node.shape == :diamond, do: 72, else: 36)
+    [name | rest] = Enum.map(node.label, &wrap(&1, text))
+    node = Map.merge(node, %{label: name ++ Enum.concat(rest), heads: length(name)})
+    Map.merge(node, node_size(node))
+  end
+
+  defp wrap(line, room) do
+    line
+    |> String.split()
+    |> Enum.reduce([], fn
+      word, [] ->
+        [word]
+
+      word, [last | done] ->
+        longer = last <> " " <> word
+        if width(longer, @font) <= room, do: [longer | done], else: [word, last | done]
+    end)
+    |> Enum.reverse()
+    |> then(&if(&1 == [], do: [""], else: &1))
+  end
+
+  # The boxes, one under the other and centred on `cx`, and where the last one ends.
+  # A row has more room above it for the words of an edge, or a subgraph's title.
+  defp stack(order, nodes, edges, cx) do
+    words =
+      for edge <- edges, edge.label, reduce: %{} do
+        words -> Map.update(words, edge.to, length(edge.label), &max(&1, length(edge.label)))
+      end
+
+    {boxes, bottom, _} =
+      Enum.reduce(order, {%{}, nil, nil}, fn id, {boxes, bottom, group} ->
+        node = nodes[id]
+        opens = if node.group != nil and node.group != group, do: 32, else: 0
+        closes = if group != nil and node.group != group, do: 14, else: 0
+        gap = if bottom, do: 32 + @line * Map.get(words, id, 0) * 0.4, else: @pad + 0.5
+        y = Float.floor((bottom || 0) + gap + opens + closes) + 0.5
+        box = %{x: cx - node.w / 2, y: y, w: node.w, h: node.h}
+        {Map.put(boxes, id, box), y + node.h, node.group}
+      end)
+
+    {boxes, bottom}
+  end
+
+  # Out of the side of a node, along its lane, and into the side of another. `side`
+  # is -1 on the left of the column and 1 on the right; `edge_x` is that side of it.
+  # The line starts under its node, which is drawn over it.
+  defp lane_edge(edge, nodes, boxes, edge_x, side, lane, {leaving, entering}) do
+    {a, b} = {boxes[edge.from], boxes[edge.to]}
+    down = -side
+    x = edge_x + side * (@leg + @lane * lane)
+    # a node with lines both ways on one side keeps them apart
+    sy = a.y + a.h / 2 + if(MapSet.member?(entering, edge.from), do: 7 * down, else: 0)
+    apart = if MapSet.member?(leaving, edge.to), do: 7, else: 0
+    ey = b.y + b.h / 2 - apart * down
+    # a diamond's outline is further in, away from its corner
+    slope = if nodes[edge.to].shape == :diamond, do: b.w / 2 * apart / (b.h / 2), else: 0
+    outline = b.x + b.w / 2 + side * (b.w / 2 - slope)
+    tip = outline + side * 0.5
+    r = 8
+
+    d =
+      "M#{n(a.x + a.w / 2)} #{n(sy)} H#{n(x - side * r)} Q#{n(x)} #{n(sy)} #{n(x)} #{n(sy + down * r)} " <>
+        "V#{n(ey - down * r)} Q#{n(x)} #{n(ey)} #{n(x - side * r)} #{n(ey)} H#{n(tip + side * 5)}"
+
+    stroke(edge.kind, d, {tip, ey}, {x, ey}) <> lane_label(edge.label, b, edge_x, side, ey)
+  end
+
+  defp lane_label(nil, _box, _edge_x, _side, _y), do: ""
+
+  # Inside every lane: over the last leg if it fits there, else over the node.
+  defp lane_label(lines, box, edge_x, side, y) do
+    x = edge_x + side * (@leg - 8)
+    room = abs(if(side < 0, do: box.x, else: box.x + box.w) - x)
+    base = if widest(lines, @small) + 12 <= room, do: y, else: box.y
+    anchor = if side < 0, do: "start", else: "end"
+    text(lines, x, base - 11 - (length(lines) - 1) * @line / 2, "d-edge-label", nil, anchor)
   end
 
   # == sequence diagrams ======================================================
@@ -925,7 +1154,7 @@ defmodule Site.Diagram do
          end)
          |> Enum.join("; "))
 
-    {:ok, figure(heads <> body, right + 16 + @pad, bottom + @pad, summary)}
+    {:ok, figure(svg(heads <> body, right + 16 + @pad, bottom + @pad, summary))}
   end
 
   defp tip(_at, _from, :none), do: ""

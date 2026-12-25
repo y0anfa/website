@@ -122,8 +122,8 @@ defmodule Site.CSSTest do
       assert length(faces) == 3
 
       expected = [
-        {"Inter", "InterVariable.woff2", "100 900", "normal"},
-        {"Inter", "InterVariable-Italic.woff2", "100 900", "italic"},
+        {"Inter", "InterVariable.woff2", "400 600", "normal"},
+        {"Inter", "InterVariable-Italic.woff2", "400 600", "italic"},
         {"JetBrains Mono", "JetBrainsMono-Regular.woff2", "400", "normal"}
       ]
 
@@ -272,7 +272,7 @@ defmodule Site.CSSTest do
 
     test "on a fresh load the words glitch in, in ink only, and settle as their own rules say" do
       assert rule!(".intro :is(.identity, .entry-row) > *") ==
-               "animation: glitch 560ms step-end var(--at, 300ms) both;"
+               "animation: glitch 400ms step-end var(--at, 150ms) both;"
 
       [glitch] = Regex.run(~r/@keyframes glitch \{.*?\n\}\n/s, @code)
 

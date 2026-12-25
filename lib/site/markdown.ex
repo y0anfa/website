@@ -6,6 +6,8 @@ defmodule Site.Markdown do
   headings get ids, and raw HTML is never rendered (`unsafe: false`, and escaped
   as text so nothing vanishes silently).
 
+  Straight quotes, `--`, `---` and `...` come out as typographic ones, except in code.
+
   Code blocks are highlighted by Lumis with classes (`html_linked`), never inline
   styles: `site.css` gives the classes their ink. A language without a parser
   (mix.exs lists them) comes out as plain text.
@@ -34,6 +36,7 @@ defmodule Site.Markdown do
       alerts: true,
       header_id_prefix: ""
     ],
+    parse: [smart: true],
     render: [unsafe: false, escape: true],
     syntax_highlight: [formatter: {:html_linked, []}]
   ]

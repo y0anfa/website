@@ -33,4 +33,6 @@ A questionnaire tool is different. Reading a spreadsheet and finding the right a
 
 Claude Code changed the math. Three days to a working version is less time than most vendor evaluations take. A few hours a week keeps it fitting exactly what sales needs.
 
+I apply the same idea to automation with [rhino](/rhino/), a small workflow engine.
+
 Look at the hours in your week that go to the same answers, the same checks and the same forms. Some of them are a small tool waiting to be built, and it might take three days.
